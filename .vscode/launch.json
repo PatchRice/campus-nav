@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug campus-nav",
+      "type": "lldb",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/campus-nav",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "terminal": "integrated",
+      "stopOnEntry": false,
+      "preLaunchTask": "build campus-nav"
+    }
+  ]
+}

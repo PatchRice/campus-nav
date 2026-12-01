@@ -1,0 +1,16 @@
+CompileFlags:
+  CompilationDatabase: build
+
+---
+If:
+  PathMatch: .*\.c
+CompileFlags:
+  Remove: [-std=*]
+  Add: [-std=c11]
+
+---
+If:
+  PathMatch: .*\.(cc|cpp|cxx)
+CompileFlags:
+  Remove: [-std=*]
+  Add: [-std=c++20]

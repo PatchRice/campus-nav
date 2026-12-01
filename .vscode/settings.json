@@ -1,0 +1,31 @@
+{
+  "actionButtons": {
+    "defaultColor": "none",
+    "reloadButton": null,
+    "loadNpmCommands": false,
+    "commands": [
+      {
+        "name": "$(debug-start) Debug",
+        "tooltip": "调试 campus-nav",
+        "useVsCodeApi": true,
+        "command": "workbench.action.debug.start"
+      },
+      {
+        "name": "$(play) Run",
+        "tooltip": "构建并运行 campus-nav",
+        "useVsCodeApi": true,
+        "command": "workbench.action.tasks.runTask",
+        "args": [
+          "build and run"
+        ]
+      }
+    ]
+  },
+  "clangd.arguments": [
+    "-j=2",
+    "--pch-storage=disk",
+    "--malloc-trim"
+  ],
+  "cmake.configureOnEdit": false,
+  "cmake.configureOnOpen": false
+}

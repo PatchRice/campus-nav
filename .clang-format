@@ -1,0 +1,11 @@
+BasedOnStyle: LLVM
+
+IndentWidth: 2
+TabWidth: 2
+UseTab: Never
+
+ContinuationIndentWidth: 2
+
+AlignAfterOpenBracket: DontAlign
+
+AlignOperands: DontAlign
