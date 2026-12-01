@@ -3,6 +3,8 @@
 #include <gtkmm/entry.h>
 #include <gtkmm/enums.h>
 
+#include "src/data.hpp"
+
 class MainWindow : public Gtk::ApplicationWindow {
   Gtk::Box root{Gtk::Orientation::VERTICAL};
   Gtk::Box mainView{Gtk::Orientation::HORIZONTAL};
@@ -18,6 +20,7 @@ class MainWindow : public Gtk::ApplicationWindow {
 
 public:
   MainWindow() {
+    data::buildMap();
     set_title("campus-nav");
     set_default_size(1000, 800);
     root.append(mainView);
