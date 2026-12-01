@@ -3,7 +3,11 @@ project(campus-nav LANGUAGES C CXX)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_executable(campus-nav main.c)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GTKMM REQUIRED
+    IMPORTED_TARGET gtkmm-4.0)
+
+add_executable(campus-nav main.cpp)
 set_target_properties(campus-nav PROPERTIES
     C_STANDARD 11
     C_STANDARD_REQUIRED YES
@@ -12,6 +16,7 @@ set_target_properties(campus-nav PROPERTIES
     CXX_STANDARD_REQUIRED YES
     CXX_EXTENSIONS NO
 )
+target_link_libraries(campus-nav PRIVATE PkgConfig::GTKMM)
 
 target_compile_options(campus-nav PRIVATE
     "$<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang>:-Wall;-Wextra;-Wpedantic>"
