@@ -21,6 +21,7 @@ class MainWindow : public Gtk::ApplicationWindow {
 public:
   MainWindow() {
     auto map = data::buildMap("maps/map.yaml");
+    
     set_title("campus-nav");
     set_default_size(1000, 800);
     root.append(mainView);
