@@ -35,7 +35,9 @@
       "label": "build and run",
       "type": "process",
       "command": "${workspaceFolder}/build/campus-nav",
-      "args": [],
+      "args": [
+        "--edit"
+      ],
       "options": {
         "cwd": "${workspaceFolder}"
       },
