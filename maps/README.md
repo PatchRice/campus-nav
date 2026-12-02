@@ -15,13 +15,14 @@ nodes:
 
   jixue_east: [100, 200]
 
-  
 roads:
-  - name: "道路1"
+  - name: 道路1
     path: [A01, 100, jixue_east, 100, A02]
 
 places:
-  汲学楼: [A01, jixue_east]
+  汲学楼:
+    A01: 正门
+    jixue_east: 汲学楼东门
 ```
 
 地图间连接
