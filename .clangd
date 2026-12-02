@@ -1,5 +1,7 @@
 CompileFlags:
   CompilationDatabase: build
+Documentation:
+  CommentFormat: Doxygen
 
 ---
 If:

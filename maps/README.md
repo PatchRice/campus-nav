@@ -8,16 +8,17 @@
 id: outdoor
 name: 室外
 image: path/to/xx.jpg
+scale: 0.1 # 每像素换算多少米
 
 nodes:
-  A01: [100, 100]
+  A01: [100, 100] # 像素坐标
   A02: [50, 50]
 
   jixue_east: [100, 200]
 
 roads:
   - name: 道路1
-    path: [A01, 100, jixue_east, 100, A02]
+    path: [A01, 100, jixue_east, 100, A02] # [node, time, node...] 需要以 node 结尾，时间单位为秒
 
 places:
   汲学楼:

@@ -1,6 +1,7 @@
 id: outdoor
 name: 室外
 image: path/to/xx.jpg
+scale: 0.1
 
 nodes:
   A01: [100, 100]

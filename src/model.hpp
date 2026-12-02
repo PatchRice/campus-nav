@@ -13,7 +13,8 @@ using POS = std::tuple<float, float>;
 struct Edge {
   NodeId dest_id;
   RoadId road_id;
-  double weight;
+  double time;     // 秒
+  double distance; // 米
 };
 
 struct Node {

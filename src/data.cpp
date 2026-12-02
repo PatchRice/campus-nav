@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstddef>
 #include <stdexcept>
 #include <string>
@@ -9,6 +10,22 @@
 #include "model.hpp"
 
 namespace data {
+/**
+ * @brief 计算两个节点之间的距离（米）
+ *
+ * @param from 节点 1
+ * @param dest 节点 2
+ * @param scale 缩放系数，每像素换算多少米
+ * @return 以米为单位的距离，double
+ */
+static double calDistance(
+  const model::Node &from, const model::Node &dest, double scale) {
+  auto [x1, y1] = from.pos;
+  auto [x2, y2] = dest.pos;
+
+  return std::hypot(x1 - x2, y1 - y2) * scale;
+}
+
 Map buildMap(const std::string &filename) {
   std::vector<model::Node> all_nodes;
   std::unordered_map<std::string, model::NodeId> node_index;
@@ -20,6 +37,7 @@ Map buildMap(const std::string &filename) {
   auto map_id = doc["id"].as<std::string>();
   auto map_name = doc["name"].as<std::string>();
   auto image_path = doc["image"].as<std::string>();
+  auto scale = doc["scale"].as<double>();
 
   auto nodes = doc["nodes"];
   auto roads = doc["roads"];
@@ -54,14 +72,19 @@ Map buildMap(const std::string &filename) {
 
     for (std::size_t i = 0; i < path.size() - 2; i += 2) {
       auto from = path[i].as<std::string>();
-      auto weight = path[i + 1].as<double>();
+      auto time = path[i + 1].as<double>();
       auto dest = path[i + 2].as<std::string>();
 
       auto u = node_index.at(map_id + '/' + from);
       auto v = node_index.at(map_id + '/' + dest);
 
-      all_nodes[u].edges.emplace_back(v, road_id, weight);
-      all_nodes[v].edges.emplace_back(u, road_id, weight);
+      // 计算距离
+      model::Node node_from = all_nodes[u];
+      model::Node node_dest = all_nodes[v];
+      double distance = calDistance(node_from, node_dest, scale);
+
+      all_nodes[u].edges.emplace_back(v, road_id, time, distance);
+      all_nodes[v].edges.emplace_back(u, road_id, time, distance);
     }
   }
 
