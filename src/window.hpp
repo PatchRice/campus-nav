@@ -13,6 +13,7 @@
 #include <gtkmm/enums.h>
 #include <gtkmm/gesture.h>
 #include <gtkmm/gestureclick.h>
+#include <string>
 #include <vector>
 
 namespace window {
@@ -59,6 +60,7 @@ class Editor : public Gtk::ApplicationWindow {
   Gtk::Box root{Gtk::Orientation::VERTICAL};
   Gtk::Box toolBar{Gtk::Orientation::HORIZONTAL};
   Gtk::Button saveButton{"保存"};
+  Gtk::Button undoButton{"撤销"};
   Gtk::DrawingArea canvas;
   Gtk::Box statusBar{Gtk::Orientation::HORIZONTAL};
 
@@ -84,6 +86,7 @@ public:
   Editor() {
     root.append(toolBar);
     toolBar.append(saveButton);
+    toolBar.append(undoButton);
     root.append(canvas);
     root.append(statusBar);
 
@@ -117,6 +120,7 @@ public:
         cr->paint();
         cr->restore();
 
+        int number = 1;
         for (const auto &node : canvas_nodes) {
           const double x = view.left + node.x * view.zoom;
           const double y = view.top + node.y * view.zoom;
@@ -124,12 +128,29 @@ public:
           cr->arc(x, y, 4, 0, 2 * std::numbers::pi);
           cr->set_source_rgb(0.1, 0.4, 0.8);
           cr->fill_preserve();
-          
+
           cr->set_source_rgb(1, 1, 1);
           cr->set_line_width(2);
           cr->stroke();
+
+          cr->set_font_size(14);
+          cr->move_to(x + 9, y + 4);
+          cr->text_path("N" + std::to_string(number++));
+          cr->set_source_rgb(1, 1, 1);
+          cr->set_line_width(3);
+          cr->stroke_preserve();
+          cr->set_source_rgb(0.08, 0.12, 0.18);
+          cr->fill();
         }
       });
+
+    undoButton.signal_clicked().connect([this]() {
+      if (canvas_nodes.empty())
+        return;
+
+      canvas_nodes.pop_back();
+      canvas.queue_draw();
+    });
 
     set_child(root);
   }
