@@ -23,9 +23,14 @@ struct Node {
   explicit Node(POS pos) : pos(std::move(pos)) {}
 };
 
+struct Entrance {
+  NodeId node_id;
+  std::string name;
+};
+
 struct Place {
   std::string name;
-  std::vector<NodeId> entrances;
+  std::vector<Entrance> entrances;
 };
 
 } // namespace model

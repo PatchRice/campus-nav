@@ -71,12 +71,16 @@ Map buildMap(const std::string &filename) {
   */
   for (const auto &p : places) {
     auto name = p.first.as<std::string>();
-    auto related_nodes = p.second.as<std::vector<std::string>>();
-    std::vector<model::NodeId> ents;
+    auto related_nodes = p.second;
+    std::vector<model::Entrance> entries;
     for (const auto &n : related_nodes) {
-      ents.emplace_back(node_index.at(map_id + '/' + n));
+      auto node_name = n.first.as<std::string>();
+      auto entry_name = n.second.as<std::string>();
+
+      model::NodeId curnode_id = node_index.at(map_id + '/' + node_name);
+      entries.emplace_back(curnode_id, entry_name);
     }
-    all_places.emplace_back(name, ents);
+    all_places.emplace_back(name, entries);
   }
 
   return {all_nodes, node_index, all_road_names, all_places};
