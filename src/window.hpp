@@ -1,12 +1,19 @@
 #pragma once
 
 #include "data.hpp"
+#include <cairomm/context.h>
+#include <cairomm/refptr.h>
+#include <gdk/gdk.h>
+#include <gdkmm/pixbuf.h>
 #include <gtkmm.h>
 #include <gtkmm/applicationwindow.h>
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
 #include <gtkmm/drawingarea.h>
 #include <gtkmm/enums.h>
+#include <gtkmm/gesture.h>
+#include <gtkmm/gestureclick.h>
+#include <vector>
 
 namespace window {
 class MainWindow : public Gtk::ApplicationWindow {
@@ -43,6 +50,11 @@ public:
   }
 };
 
+struct CanvasNode {
+  double x;
+  double y;
+};
+
 class Editor : public Gtk::ApplicationWindow {
   Gtk::Box root{Gtk::Orientation::VERTICAL};
   Gtk::Box toolBar{Gtk::Orientation::HORIZONTAL};
@@ -50,12 +62,74 @@ class Editor : public Gtk::ApplicationWindow {
   Gtk::DrawingArea canvas;
   Gtk::Box statusBar{Gtk::Orientation::HORIZONTAL};
 
+  std::vector<CanvasNode> canvas_nodes;
+  Glib::RefPtr<Gdk::Pixbuf> map_image;
+
+  struct MapView {
+    double zoom;
+    double left;
+    double top;
+  };
+
+  MapView fitMap(int width, int height) const {
+    const double image_width = map_image->get_width();
+    const double image_height = map_image->get_height();
+    const double zoom = std::min(width / image_width, height / image_height);
+
+    return {zoom, (width - image_width * zoom) / 2,
+      (height - image_height * zoom) / 2};
+  }
+
 public:
   Editor() {
     root.append(toolBar);
     toolBar.append(saveButton);
     root.append(canvas);
     root.append(statusBar);
+
+    auto lclick = Gtk::GestureClick::create();
+    lclick->set_button(GDK_BUTTON_PRIMARY);
+    lclick->signal_pressed().connect([this](int, double x, double y) {
+      const auto view = fitMap(canvas.get_width(), canvas.get_height());
+      const double image_x = (x - view.left) / view.zoom;
+      const double image_y = (y - view.top) / view.zoom;
+
+      if (image_x < 0 or image_y < 0 or image_x >= map_image->get_width() or
+        image_y >= map_image->get_height()) {
+        return;
+      }
+
+      canvas_nodes.emplace_back(image_x, image_y);
+      canvas.queue_draw();
+    });
+    canvas.add_controller(lclick);
+
+    map_image = Gdk::Pixbuf::create_from_file("images/outdoor.jpg");
+    canvas.set_vexpand(true);
+    canvas.set_draw_func(
+      [this](const Cairo::RefPtr<Cairo::Context> &cr, int width, int height) {
+        const auto view = fitMap(width, height);
+        cr->save();
+        cr->translate(view.left, view.top);
+        cr->scale(view.zoom, view.zoom);
+
+        Gdk::Cairo::set_source_pixbuf(cr, map_image, 0, 0);
+        cr->paint();
+        cr->restore();
+
+        for (const auto &node : canvas_nodes) {
+          const double x = view.left + node.x * view.zoom;
+          const double y = view.top + node.y * view.zoom;
+
+          cr->arc(x, y, 4, 0, 2 * std::numbers::pi);
+          cr->set_source_rgb(0.1, 0.4, 0.8);
+          cr->fill_preserve();
+          
+          cr->set_source_rgb(1, 1, 1);
+          cr->set_line_width(2);
+          cr->stroke();
+        }
+      });
 
     set_child(root);
   }

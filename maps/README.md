@@ -7,7 +7,7 @@
 ```yaml
 id: outdoor
 name: 室外
-image: path/to/xx.jpg
+image: images/outdoor.jpg
 scale: 0.1 # 每像素换算多少米
 
 nodes:

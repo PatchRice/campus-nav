@@ -68,3 +68,5 @@ Testing/
 .cache/
 
 .winc/
+images/*
+!images/outdoor.jpg
