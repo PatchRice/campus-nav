@@ -3,18 +3,17 @@
 #include "data.hpp"
 #include <cairomm/context.h>
 #include <cairomm/refptr.h>
+#include <cstddef>
+#include <exception>
+#include <format>
 #include <gdk/gdk.h>
 #include <gdkmm/pixbuf.h>
+#include <glibmm/fileutils.h>
 #include <gtkmm.h>
-#include <gtkmm/applicationwindow.h>
-#include <gtkmm/box.h>
-#include <gtkmm/button.h>
-#include <gtkmm/drawingarea.h>
-#include <gtkmm/enums.h>
-#include <gtkmm/gesture.h>
-#include <gtkmm/gestureclick.h>
+#include <iostream>
 #include <string>
 #include <vector>
+#include <yaml-cpp/yaml.h>
 
 namespace window {
 class MainWindow : public Gtk::ApplicationWindow {
@@ -54,6 +53,7 @@ public:
 struct CanvasNode {
   double x;
   double y;
+  std::string label;
 };
 
 class Editor : public Gtk::ApplicationWindow {
@@ -65,7 +65,10 @@ class Editor : public Gtk::ApplicationWindow {
   Gtk::Box statusBar{Gtk::Orientation::HORIZONTAL};
 
   std::vector<CanvasNode> canvas_nodes;
+  std::size_t saved_node_count = 0;
   Glib::RefPtr<Gdk::Pixbuf> map_image;
+
+  data::Map map;
 
   struct MapView {
     double zoom;
@@ -90,6 +93,8 @@ public:
     root.append(canvas);
     root.append(statusBar);
 
+    const std::string filename = "maps/map.yaml";
+
     auto lclick = Gtk::GestureClick::create();
     lclick->set_button(GDK_BUTTON_PRIMARY);
     lclick->signal_pressed().connect([this](int, double x, double y) {
@@ -102,12 +107,19 @@ public:
         return;
       }
 
-      canvas_nodes.emplace_back(image_x, image_y);
+      canvas_nodes.emplace_back(
+        image_x, image_y, 'N' + std::to_string(canvas_nodes.size() + 1));
       canvas.queue_draw();
     });
     canvas.add_controller(lclick);
 
     map_image = Gdk::Pixbuf::create_from_file("images/outdoor.jpg");
+    map = data::buildMap(filename);
+    for (const auto &[key, index] : map.node_index) {
+      const auto &[x, y] = map.nodes.at(index).pos;
+      canvas_nodes.emplace_back(x, y, key.substr(key.find('/') + 1));
+    }
+    saved_node_count = canvas_nodes.size();
     canvas.set_vexpand(true);
     canvas.set_draw_func(
       [this](const Cairo::RefPtr<Cairo::Context> &cr, int width, int height) {
@@ -120,7 +132,6 @@ public:
         cr->paint();
         cr->restore();
 
-        int number = 1;
         for (const auto &node : canvas_nodes) {
           const double x = view.left + node.x * view.zoom;
           const double y = view.top + node.y * view.zoom;
@@ -135,7 +146,7 @@ public:
 
           cr->set_font_size(14);
           cr->move_to(x + 9, y + 4);
-          cr->text_path("N" + std::to_string(number++));
+          cr->text_path(node.label);
           cr->set_source_rgb(1, 1, 1);
           cr->set_line_width(3);
           cr->stroke_preserve();
@@ -145,11 +156,36 @@ public:
       });
 
     undoButton.signal_clicked().connect([this]() {
-      if (canvas_nodes.empty())
+      if (canvas_nodes.size() <= saved_node_count)
         return;
 
       canvas_nodes.pop_back();
       canvas.queue_draw();
+    });
+
+    saveButton.signal_clicked().connect([this, filename]() {
+      if (canvas_nodes.size() == saved_node_count)
+        return;
+
+      try {
+        auto doc = YAML::LoadFile(filename);
+        auto map_nodes = doc["nodes"];
+        for (std::size_t i = saved_node_count; i < canvas_nodes.size(); ++i) {
+          const auto &node = canvas_nodes[i];
+          if (map_nodes[node.label])
+            throw std::runtime_error("节点 " + node.label + " 的 ID 已存在");
+
+          YAML::Node position(YAML::NodeType::Sequence);
+          position.SetStyle(YAML::EmitterStyle::Flow);
+          position.push_back(std::format("{}", node.x));
+          position.push_back(std::format("{}", node.y));
+          map_nodes[node.label] = position;
+        }
+        Glib::file_set_contents(filename, YAML::Dump(doc) + '\n');
+        saved_node_count = canvas_nodes.size();
+      } catch (std::exception &err) {
+        std::cerr << "保存失败" << err.what() << '\n';
+      }
     });
 
     set_child(root);
