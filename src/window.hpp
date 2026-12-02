@@ -132,6 +132,23 @@ public:
         cr->paint();
         cr->restore();
 
+        cr->set_source_rgb(0.1, 0.4, 0.8);
+        cr->set_line_width(3);
+        for (std::size_t from = 0; from < map.nodes.size(); ++from) {
+          const auto &node = map.nodes[from];
+          const auto &[x1, y1] = node.pos;
+
+          for (const auto &edge : node.edges) {
+            if (from >= edge.dest_id)
+              continue;
+
+            const auto &[x2, y2] = map.nodes[edge.dest_id].pos;
+            cr->move_to(view.left + x1 * view.zoom, view.top + y1 * view.zoom);
+            cr->line_to(view.left + x2 * view.zoom, view.top + y2 * view.zoom);
+          }
+        }
+        cr->stroke();
+
         for (const auto &node : canvas_nodes) {
           const double x = view.left + node.x * view.zoom;
           const double y = view.top + node.y * view.zoom;
