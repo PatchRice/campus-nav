@@ -53,6 +53,8 @@ class MainWindow : public Gtk::ApplicationWindow {
   Gtk::Box statusBar{Gtk::Orientation::HORIZONTAL};
   Gtk::DrawingArea mapCanvas;
   Gtk::Label routeStatus;
+  Gtk::ScrolledWindow routeDetailsScroll;
+  Gtk::Label routeDetails;
   Gtk::Button confirmButton{"确定"};
 
   Glib::RefPtr<Gdk::Pixbuf> map_image;
@@ -64,6 +66,7 @@ class MainWindow : public Gtk::ApplicationWindow {
 
   void pickPoint(double x, double y);
   void updateRoute();
+  void showRouteDetails();
 
 public:
   MainWindow();

@@ -121,6 +121,17 @@ MainWindow::MainWindow()
   routeStatus.set_max_width_chars(18);
   routeStatus.set_xalign(0);
 
+  routeDetails.set_xalign(0);
+  routeDetails.set_yalign(0);
+  routeDetails.set_wrap(true);
+  routeDetails.set_wrap_mode(Pango::WrapMode::WORD_CHAR);
+  routeDetails.set_max_width_chars(18);
+  routeDetailsScroll.set_policy(Gtk::PolicyType::NEVER, Gtk::PolicyType::AUTOMATIC);
+  routeDetailsScroll.set_vexpand(true);
+  routeDetailsScroll.set_child(routeDetails);
+  routeDetailsScroll.set_visible(false);
+  rightBox.append(routeDetailsScroll);
+
   mapCanvas.set_draw_func(
     [this](const Cairo::RefPtr<Cairo::Context> &cr, int width, int height) {
       const auto view = drawing::fitMap(*map_image, width, height);
@@ -139,6 +150,7 @@ MainWindow::MainWindow()
     picking = nullptr;
     current_route.reset();
     routeStatus.set_text("");
+    showRouteDetails();
     mapCanvas.queue_draw();
   };
   startInput.changed.connect(clearRoute);
@@ -186,13 +198,29 @@ void MainWindow::updateRoute() {
   } else {
     current_route = navigation::findRoute(map, *start, *dest);
     if (current_route) {
-      routeStatus.set_text(std::format("{:.1f} 米，预计耗时{:.0f} 秒",
+      routeStatus.set_text(std::format("{:.1f} 米，预计耗时 {:.0f} 秒",
         current_route->distance, current_route->time));
     } else {
       routeStatus.set_text("起点与终点之间没有可达路线");
     }
   }
+  showRouteDetails();
   mapCanvas.queue_draw();
+}
+
+void MainWindow::showRouteDetails() {
+  if (!current_route || current_route->steps.empty()) {
+    routeDetailsScroll.set_visible(false);
+    return;
+  }
+
+  std::string text = "路线明细\n";
+  for (const auto &step : current_route->steps)
+    text += std::format("\n→ {} - {:.1f} 米", step.name, step.distance);
+  text += "\n→ 终点";
+  routeDetails.set_text(text);
+  routeDetailsScroll.get_vadjustment()->set_value(0);
+  routeDetailsScroll.set_visible(true);
 }
 
 } // namespace window

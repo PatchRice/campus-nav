@@ -16,6 +16,7 @@ struct Route {
   std::vector<model::NodeId> nodes;
   double distance;
   double time;
+  std::vector<model::Edge> edges;
 };
 
 enum class RouteCmpBy { Time, Distance };
@@ -24,12 +25,14 @@ template <RouteCmpBy By>
 std::optional<Route> calRoute(
   const data::Map &map, model::NodeId from, model::NodeId dest) {
   using QueueItem = std::pair<double, model::NodeId>;
+  struct PreviousStep {
+    model::NodeId node;
+    const model::Edge *edge;
+  };
   const double inf = std::numeric_limits<double>::infinity();
   const std::size_t node_count = map.nodes.size();
-  std::vector<model::NodeId> prev(node_count, node_count);
+  std::vector<PreviousStep> prev(node_count, {node_count, nullptr});
   std::vector<double> dist(node_count, inf);
-  std::vector<double> total_distance(node_count, 0.0);
-  std::vector<double> total_time(node_count, 0.0);
   std::priority_queue<QueueItem, std::vector<QueueItem>,
     std::greater<QueueItem>>
     que;
@@ -59,10 +62,8 @@ std::optional<Route> calRoute(
       }
       if (target_w < dist[v]) {
         dist[v] = target_w;
-        prev[v] = u;
+        prev[v] = {u, &e};
         que.emplace(target_w, v);
-        total_distance[v] = total_distance[u] + e.distance;
-        total_time[v] = total_time[u] + e.time;
       }
     }
   }
@@ -70,11 +71,18 @@ std::optional<Route> calRoute(
   if (dist[dest] == inf)
     return std::nullopt;
 
-  std::vector<model::NodeId> path;
-  for (auto u = dest; u != node_count; u = prev[u]) {
-    path.push_back(u);
+  Route result{{}, 0, 0, {}};
+  for (auto u = dest; u != node_count; u = prev[u].node) {
+    result.nodes.push_back(u);
+    if (const auto *edge = prev[u].edge)
+      result.edges.push_back(*edge);
   }
-  std::reverse(path.begin(), path.end());
-  return Route{std::move(path), total_distance[dest], total_time[dest]};
+  std::reverse(result.nodes.begin(), result.nodes.end());
+  std::reverse(result.edges.begin(), result.edges.end());
+  for (const auto &edge : result.edges) {
+    result.distance += edge.distance;
+    result.time += edge.time;
+  }
+  return result;
 }
 } // namespace route

@@ -143,7 +143,7 @@ std::vector<model::NodeId> findNodes(const data::Map &map,
 std::optional<Route> findRoute(const data::Map &map, const Endpoint &start,
   const Endpoint &finish) {
   if (const auto *point = std::get_if<model::POS>(&start); point && start == finish)
-    return Route{{*point}, 0, 0};
+    return Route{{*point}, 0, 0, {}};
 
   auto graph = map;
   const auto first = attachEndpoint(map, graph, start);
@@ -168,10 +168,22 @@ std::optional<Route> findRoute(const data::Map &map, const Endpoint &start,
   if (!best)
     return std::nullopt;
 
-  Route result{{}, best->distance, best->time};
+  Route result{{}, best->distance, best->time, {}};
   result.path.reserve(best->nodes.size());
   for (const auto id : best->nodes)
     result.path.push_back(graph.nodes[id].pos);
+
+  for (const auto &edge : best->edges) {
+    if (edge.distance == 0)
+      continue;
+    const auto &name = graph.road_names[edge.road_id];
+    const std::string label = edge.road_id >= map.road_names.size()
+      ? "直线接驳" : (name.empty() ? "无名道路" : name);
+    if (!result.steps.empty() && result.steps.back().name == label)
+      result.steps.back().distance += edge.distance;
+    else
+      result.steps.push_back({label, edge.distance});
+  }
   return result;
 }
 

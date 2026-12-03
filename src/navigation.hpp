@@ -15,10 +15,16 @@ struct Candidate {
   std::vector<model::NodeId> nodes;
 };
 
+struct RoadStep {
+  std::string name;
+  double distance;
+};
+
 struct Route {
   std::vector<model::POS> path;
   double distance;
   double time;
+  std::vector<RoadStep> steps;
 };
 
 std::vector<Candidate> search(const data::Map &map, const std::string &query);
