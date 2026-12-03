@@ -1,0 +1,30 @@
+#pragma once
+
+#include "data.hpp"
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
+
+namespace navigation {
+
+using Endpoint = std::variant<std::vector<model::NodeId>, model::POS>;
+
+struct Candidate {
+  std::string name;
+  std::vector<model::NodeId> nodes;
+};
+
+struct Route {
+  std::vector<model::POS> path;
+  double distance;
+  double time;
+};
+
+std::vector<Candidate> search(const data::Map &map, const std::string &query);
+std::vector<model::NodeId> findNodes(const data::Map &map,
+  const std::string &query);
+std::optional<Route> findRoute(const data::Map &map, const Endpoint &start,
+  const Endpoint &finish);
+
+} // namespace navigation

@@ -6,6 +6,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_executable(campus-nav main.cpp
     src/data.cpp
     src/draw.cpp
+    src/navigation.cpp
+    src/window.cpp
 )
 set_target_properties(campus-nav PROPERTIES
 C_STANDARD 11

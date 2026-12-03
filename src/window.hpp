@@ -2,8 +2,7 @@
 
 #include "data.hpp"
 #include "draw.hpp"
-#include "model.hpp"
-#include "route.hpp"
+#include "navigation.hpp"
 #include <cairomm/context.h>
 #include <cairomm/refptr.h>
 #include <cstddef>
@@ -21,78 +20,53 @@
 
 namespace window {
 class MainWindow : public Gtk::ApplicationWindow {
+  class EndpointInput : public Gtk::Box {
+    Gtk::Box controls{Gtk::Orientation::HORIZONTAL};
+    Gtk::Entry entry;
+    Gtk::Button search_button{"搜索"};
+    Gtk::Button pick_button;
+    Gtk::ScrolledWindow results;
+    Gtk::ListBox candidates;
+    const data::Map &map;
+    std::vector<navigation::Candidate> matches;
+    std::optional<navigation::Endpoint> selected;
+    sigc::connection entry_changed;
+
+    void showCandidates();
+    void select(const std::string &label, navigation::Endpoint endpoint);
+
+  public:
+    sigc::signal<void()> changed;
+    sigc::signal<void()> pick_requested;
+
+    EndpointInput(const data::Map &map, const Glib::ustring &placeholder,
+      const Glib::ustring &pick_label);
+    std::optional<navigation::Endpoint> endpoint() const;
+    const model::POS *point() const;
+    void setPoint(const model::POS &point);
+  };
+
   Gtk::Box root{Gtk::Orientation::VERTICAL};
   Gtk::Box mainView{Gtk::Orientation::HORIZONTAL};
   Gtk::Box leftBox{Gtk::Orientation::VERTICAL};
   Gtk::Box rightBox{Gtk::Orientation::VERTICAL};
-  Gtk::Box inputHeaderBox{Gtk::Orientation::HORIZONTAL};
-  Gtk::Box startAndDestInputBox{Gtk::Orientation::VERTICAL};
   Gtk::Box statusBar{Gtk::Orientation::HORIZONTAL};
   Gtk::DrawingArea mapCanvas;
   Gtk::Label routeStatus;
-
-  Gtk::Entry startEntry;
-  Gtk::Entry destEntry;
   Gtk::Button confirmButton{"确定"};
 
   Glib::RefPtr<Gdk::Pixbuf> map_image;
-
   data::Map map;
-  std::optional<route::Route> current_route;
+  EndpointInput startInput;
+  EndpointInput destInput;
+  EndpointInput *picking = nullptr;
+  std::optional<navigation::Route> current_route;
+
+  void pickPoint(double x, double y);
+  void updateRoute();
 
 public:
-  MainWindow() {
-    map = data::buildMap("maps/map.yaml");
-
-    set_title("campus-nav");
-    set_default_size(1000, 800);
-    root.append(mainView);
-    mainView.append(leftBox);
-    mainView.append(rightBox);
-    leftBox.append(mapCanvas);
-    mainView.set_vexpand(true);
-    mapCanvas.set_hexpand(true);
-    mapCanvas.set_vexpand(true);
-    rightBox.append(inputHeaderBox);
-    inputHeaderBox.append(startAndDestInputBox);
-    startEntry.set_placeholder_text("请输入起点");
-    destEntry.set_placeholder_text("请输入终点");
-    startAndDestInputBox.append(startEntry);
-    startAndDestInputBox.append(destEntry);
-    inputHeaderBox.append(confirmButton);
-    rightBox.append(statusBar);
-    statusBar.append(routeStatus);
-
-    map_image = Gdk::Pixbuf::create_from_file("images/outdoor.jpg");
-    mapCanvas.set_draw_func(
-      [this](const Cairo::RefPtr<Cairo::Context> &cr, int width, int height) {
-        const auto view = drawing::fitMap(*map_image, width, height);
-        drawing::drawMap(cr, map_image, map, {}, view);
-        if (current_route)
-          drawing::drawRoute(cr, map, current_route->nodes, view);
-      });
-
-    confirmButton.signal_clicked().connect([this]() {
-      const auto from = map.node_index.find(startEntry.get_text().raw());
-      const auto dest = map.node_index.find(destEntry.get_text().raw());
-      if (from == map.node_index.end() || dest == map.node_index.end()) {
-        current_route.reset();
-        routeStatus.set_text("请输入已有节点的完整 ID");
-      } else {
-        current_route = route::calRoute<route::RouteCmpBy::Distance>(
-          map, from->second, dest->second);
-        if (current_route) {
-          routeStatus.set_text(std::format("{:.1f} 米，预计耗时{:.0f} 秒",
-            current_route->distance, current_route->time));
-        } else {
-          routeStatus.set_text("起点与终点之间没有可达路线");
-        }
-      }
-      mapCanvas.queue_draw();
-    });
-
-    set_child(root);
-  }
+  MainWindow();
 };
 
 class Editor : public Gtk::ApplicationWindow {

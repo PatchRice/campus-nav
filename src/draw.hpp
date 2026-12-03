@@ -5,6 +5,7 @@
 #include <cairomm/refptr.h>
 #include <gdkmm/pixbuf.h>
 #include <glibmm/refptr.h>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -28,7 +29,7 @@ void drawMap(const Cairo::RefPtr<Cairo::Context> &cr,
   const Glib::RefPtr<Gdk::Pixbuf> &image, const data::Map &map,
   const std::vector<CanvasNode> &nodes, const MapView &view);
 
-void drawRoute(const Cairo::RefPtr<Cairo::Context> &cr, const data::Map &map,
-  const std::vector<model::NodeId> &path, const MapView &view);
+void drawRoute(const Cairo::RefPtr<Cairo::Context> &cr,
+  std::span<const model::POS> path, const MapView &view);
 
 } // namespace drawing

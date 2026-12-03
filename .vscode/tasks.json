@@ -36,6 +36,7 @@
       "type": "process",
       "command": "${workspaceFolder}/build/campus-nav",
       "args": [
+        "--edit"
       ],
       "options": {
         "cwd": "${workspaceFolder}"

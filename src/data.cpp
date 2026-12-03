@@ -112,6 +112,6 @@ Map buildMap(const std::string &filename) {
     all_places.emplace_back(name, entries);
   }
 
-  return {all_nodes, node_index, all_road_names, all_places};
+  return {all_nodes, node_index, all_road_names, all_places, scale};
 }
 } // namespace data

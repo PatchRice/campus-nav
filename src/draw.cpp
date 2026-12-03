@@ -67,13 +67,13 @@ void drawMap(const Cairo::RefPtr<Cairo::Context> &cr,
   }
 }
 
-void drawRoute(const Cairo::RefPtr<Cairo::Context> &cr, const data::Map &map,
-  const std::vector<model::NodeId> &path, const MapView &view) {
+void drawRoute(const Cairo::RefPtr<Cairo::Context> &cr,
+  std::span<const model::POS> path, const MapView &view) {
   if (path.empty())
     return;
 
-  const auto canvasPoint = [&map, &view](model::NodeId id) {
-    const auto &[x, y] = map.nodes[id].pos;
+  const auto canvasPoint = [&view](const model::POS &point) {
+    const auto &[x, y] = point;
     return std::pair{view.left + x * view.zoom, view.top + y * view.zoom};
   };
 
@@ -93,8 +93,8 @@ void drawRoute(const Cairo::RefPtr<Cairo::Context> &cr, const data::Map &map,
   cr->set_line_width(5);
   cr->stroke();
 
-  const auto drawEndpoint = [&cr, &canvasPoint](model::NodeId id) {
-    const auto [x, y] = canvasPoint(id);
+  const auto drawEndpoint = [&cr, &canvasPoint](const model::POS &point) {
+    const auto [x, y] = canvasPoint(point);
     cr->arc(x, y, 6, 0, 2 * std::numbers::pi);
     cr->set_source_rgb(0.88, 0.25, 0.06);
     cr->fill_preserve();
