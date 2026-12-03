@@ -60,13 +60,19 @@ Map buildMap(const std::string &filename) {
 
   /*
   roads
-  r {name, path[node, weight, node...]}
+  r {path[node, time, node...], optional name}
   */
   for (const auto &r : roads) {
-    auto name = r["name"].as<std::string>();
+    const auto name_node = r["name"];
+    const auto name =
+      name_node && !name_node.IsNull() ? name_node.as<std::string>() : std::string{};
     auto path = r["path"];
-    if (!path || path.size() < 3 || path.size() % 2 == 0)
-      throw std::runtime_error("道路 " + name + " 的 path 格式错误");
+    if (!path || path.size() < 3 || path.size() % 2 == 0) {
+      const auto label = name.empty()
+        ? "道路 #" + std::to_string(all_road_names.size() + 1)
+        : "道路 " + name;
+      throw std::runtime_error(label + " 的 path 格式错误");
+    }
     model::RoadId road_id = all_road_names.size();
     all_road_names.emplace_back(name);
 

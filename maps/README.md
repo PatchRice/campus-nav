@@ -4,6 +4,8 @@
 
 单张地图
 
+道路必填 `path`。有名称的道路可以加 `name`，无名小路可直接写成 `- path: [A01, 100, A02]`。
+
 ```yaml
 id: outdoor
 name: 室外
