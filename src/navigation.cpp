@@ -1,5 +1,4 @@
 #include "navigation.hpp"
-#include "route.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -151,7 +150,7 @@ std::vector<model::NodeId> findNodes(const data::Map &map,
 }
 
 std::optional<Route> findRoute(const data::Map &map, const Endpoint &start,
-  const Endpoint &finish) {
+  const Endpoint &finish, route::RouteCmpBy by) {
   if (const auto *point = std::get_if<model::POS>(&start); point && start == finish)
     return Route{{*point}, 0, 0, {}, {}, {}};
 
@@ -167,11 +166,17 @@ std::optional<Route> findRoute(const data::Map &map, const Endpoint &start,
       edge.distance * fraction, edge.time * fraction);
   }
 
+  const bool by_time = by == route::RouteCmpBy::Time;
+  const auto cost = [by_time](const route::Route &trip) {
+    return by_time ? trip.time : trip.distance;
+  };
   std::optional<route::Route> best;
   for (const auto from : first.nodes) {
     for (const auto to : last.nodes) {
-      auto candidate = route::calRoute<route::RouteCmpBy::Distance>(graph, from, to);
-      if (candidate && (!best || candidate->distance < best->distance))
+      auto candidate = by_time
+        ? route::calRoute<route::RouteCmpBy::Time>(graph, from, to)
+        : route::calRoute<route::RouteCmpBy::Distance>(graph, from, to);
+      if (candidate && (!best || cost(*candidate) < cost(*best)))
         best = std::move(candidate);
     }
   }

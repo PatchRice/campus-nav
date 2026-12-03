@@ -55,6 +55,8 @@ class MainWindow : public Gtk::ApplicationWindow {
   Gtk::Label routeStatus;
   Gtk::ScrolledWindow routeDetailsScroll;
   Gtk::Label routeDetails;
+  Gtk::Box routeControls{Gtk::Orientation::HORIZONTAL, 8};
+  Gtk::DropDown routeMode{std::vector<Glib::ustring>{"最短路程", "最短时间"}};
   Gtk::Button confirmButton{"确定"};
 
   Glib::RefPtr<Gdk::Pixbuf> map_image;

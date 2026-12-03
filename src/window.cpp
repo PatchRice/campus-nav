@@ -111,7 +111,9 @@ MainWindow::MainWindow()
   rightBox.set_margin(8);
   rightBox.append(startInput);
   rightBox.append(destInput);
-  rightBox.append(confirmButton);
+  routeControls.append(routeMode);
+  routeControls.append(confirmButton);
+  rightBox.append(routeControls);
   rightBox.append(statusBar);
   confirmButton.set_halign(Gtk::Align::START);
   statusBar.append(routeStatus);
@@ -168,6 +170,10 @@ MainWindow::MainWindow()
   click->signal_pressed().connect([this](int, double x, double y) { pickPoint(x, y); });
   mapCanvas.add_controller(click);
   confirmButton.signal_clicked().connect(sigc::mem_fun(*this, &MainWindow::updateRoute));
+  routeMode.property_selected().signal_changed().connect([this] {
+    if (current_route)
+      updateRoute();
+  });
   set_child(root);
 }
 
@@ -196,7 +202,9 @@ void MainWindow::updateRoute() {
   } else if (!dest) {
     routeStatus.set_text("请选择终点，或输入完整地点名或节点 ID");
   } else {
-    current_route = navigation::findRoute(map, *start, *dest);
+    const auto mode = routeMode.get_selected() == 1
+      ? route::RouteCmpBy::Time : route::RouteCmpBy::Distance;
+    current_route = navigation::findRoute(map, *start, *dest, mode);
     if (current_route) {
       routeStatus.set_text(std::format("{:.1f} 米，预计耗时 {:.0f} 秒",
         current_route->distance, current_route->time));
