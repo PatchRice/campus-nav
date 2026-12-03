@@ -209,15 +209,22 @@ void MainWindow::updateRoute() {
 }
 
 void MainWindow::showRouteDetails() {
-  if (!current_route || current_route->steps.empty()) {
+  if (!current_route ||
+      (current_route->steps.empty() && current_route->start_entrance.empty() &&
+        current_route->destination_entrance.empty())) {
     routeDetailsScroll.set_visible(false);
     return;
   }
 
-  std::string text = "路线明细\n";
-  for (const auto &step : current_route->steps)
+  const auto &route = *current_route;
+  std::string text = "路线明细\n\n";
+  text += route.start_entrance.empty() ? "起点" : route.start_entrance;
+  for (const auto &step : route.steps)
     text += std::format("\n→ {} - {:.1f} 米", step.name, step.distance);
-  text += "\n→ 终点";
+  if (!route.steps.empty() || route.start_entrance != route.destination_entrance) {
+    text += "\n→ ";
+    text += route.destination_entrance.empty() ? "终点" : route.destination_entrance;
+  }
   routeDetails.set_text(text);
   routeDetailsScroll.get_vadjustment()->set_value(0);
   routeDetailsScroll.set_visible(true);

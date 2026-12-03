@@ -15,6 +15,16 @@ std::vector<model::NodeId> entranceNodes(const model::Place &place) {
   return nodes;
 }
 
+std::string entranceName(const data::Map &map, model::NodeId node) {
+  for (const auto &place : map.places) {
+    const auto entrance = std::ranges::find(place.entrances, node,
+      &model::Entrance::node_id);
+    if (entrance != place.entrances.end())
+      return entrance->name.empty() ? place.name + "入口" : entrance->name;
+  }
+  return {};
+}
+
 std::string_view shortId(std::string_view id) {
   const auto slash = id.rfind('/');
   return slash == std::string_view::npos ? id : id.substr(slash + 1);
@@ -143,7 +153,7 @@ std::vector<model::NodeId> findNodes(const data::Map &map,
 std::optional<Route> findRoute(const data::Map &map, const Endpoint &start,
   const Endpoint &finish) {
   if (const auto *point = std::get_if<model::POS>(&start); point && start == finish)
-    return Route{{*point}, 0, 0, {}};
+    return Route{{*point}, 0, 0, {}, {}, {}};
 
   auto graph = map;
   const auto first = attachEndpoint(map, graph, start);
@@ -168,7 +178,8 @@ std::optional<Route> findRoute(const data::Map &map, const Endpoint &start,
   if (!best)
     return std::nullopt;
 
-  Route result{{}, best->distance, best->time, {}};
+  Route result{{}, best->distance, best->time, {},
+    entranceName(map, best->nodes.front()), entranceName(map, best->nodes.back())};
   result.path.reserve(best->nodes.size());
   for (const auto id : best->nodes)
     result.path.push_back(graph.nodes[id].pos);

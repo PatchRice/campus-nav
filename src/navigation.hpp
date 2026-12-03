@@ -25,6 +25,8 @@ struct Route {
   double distance;
   double time;
   std::vector<RoadStep> steps;
+  std::string start_entrance;
+  std::string destination_entrance;
 };
 
 std::vector<Candidate> search(const data::Map &map, const std::string &query);
