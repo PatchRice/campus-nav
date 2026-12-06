@@ -21,19 +21,27 @@ struct RoadStep {
   double distance;
 };
 
-struct Route {
+struct RouteSegment {
+  std::size_t layer;
   std::vector<model::POS> path;
+};
+
+struct Route {
+  std::vector<RouteSegment> segments;
   double distance;
   double time;
   std::vector<RoadStep> steps;
   std::string start_entrance;
   std::string destination_entrance;
+  bool moon_route = false;
 };
 
-std::vector<Candidate> search(const data::Map &map, const std::string &query);
+std::vector<Candidate> search(const data::Map &map, const std::string &query,
+  bool easter_enabled = false);
 std::vector<model::NodeId> findNodes(const data::Map &map,
-  const std::string &query);
+  const std::string &query, bool easter_enabled = false);
 std::optional<Route> findRoute(const data::Map &map, const Endpoint &start,
-  const Endpoint &finish, route::RouteCmpBy by = route::RouteCmpBy::Distance);
+  const Endpoint &finish, route::RouteCmpBy by = route::RouteCmpBy::Distance,
+  bool easter_enabled = false);
 
 } // namespace navigation

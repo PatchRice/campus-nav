@@ -1,0 +1,134 @@
+maps:
+  - map.yaml
+  - indoor/c/passage.yaml
+  - indoor/c/F1.yaml
+  - indoor/c/F2.yaml
+  - indoor/c/F3.yaml
+  - indoor/c/F4.yaml
+  - indoor/c/F5.yaml
+  - indoor/c/F6.yaml
+  - indoor/d/F1.yaml
+  - indoor/d/F2.yaml
+  - indoor/d/F3.yaml
+  - indoor/d/F4.yaml
+  - indoor/d/F5.yaml
+  - indoor/d/F6.yaml
+  - indoor/hsb/F1.yaml
+
+# 北京工业大学通州校区，约为校区中心坐标。
+location:
+  latitude: 39.929594
+  longitude: 116.668783
+
+sunset_point:
+  id: outdoor/SUNSET
+  name: 足球场夕阳观景点
+  position: [1490, 836]
+
+walkable_areas:
+  - name: 足球场可步行区
+    bounds: [1265, 500, 1725, 1140]
+    access_nodes:
+      - outdoor/N17
+      - outdoor/N24
+      - outdoor/N13
+      - outdoor/N23
+      - outdoor/N22
+      - outdoor/N25
+      - outdoor/N18
+
+easter_egg:
+  id: outdoor/MOON
+  name: 飞向月球
+  position: [1519.5, -450]
+  distance: 384400000
+  time: 274571429
+
+links:
+  # 这两对节点是一处入口在两张图中的表示。
+  - from: outdoor/N69
+    to: C-link/N69
+    name: 进入 C 楼入口连廊
+    distance: 0
+    time: 0
+  - from: C-link/C-ENTRY
+    to: C-F1/ENTRY
+    name: 进入 C 楼一层
+    distance: 0
+    time: 0
+  # 相邻楼层楼梯距离和用时为暂估值，实际值待测。
+  - from: C-F1/STAIR
+    to: C-F2/STAIR
+    name: 男生宿舍C栋一至二层楼梯
+    distance: 6
+    time: 14
+  - from: C-F2/STAIR
+    to: C-F3/STAIR
+    name: 男生宿舍C栋二至三层楼梯
+    distance: 6
+    time: 14
+  - from: C-F3/STAIR
+    to: C-F4/STAIR
+    name: 男生宿舍C栋三至四层楼梯
+    distance: 6
+    time: 14
+  - from: C-F4/STAIR
+    to: C-F5/STAIR
+    name: 男生宿舍C栋四至五层楼梯
+    distance: 6
+    time: 14
+  - from: C-F5/STAIR
+    to: C-F6/STAIR
+    name: 男生宿舍C栋五至六层楼梯
+    distance: 6
+    time: 14
+  - from: outdoor/N70
+    to: D-F1/ENTRY
+    name: 进入男生宿舍D栋一层
+    distance: 0
+    time: 0
+  - from: D-F1/STAIR
+    to: D-F2/STAIR
+    name: 男生宿舍D栋一至二层楼梯
+    distance: 6
+    time: 14
+  - from: D-F2/STAIR
+    to: D-F3/STAIR
+    name: 男生宿舍D栋二至三层楼梯
+    distance: 6
+    time: 14
+  - from: D-F3/STAIR
+    to: D-F4/STAIR
+    name: 男生宿舍D栋三至四层楼梯
+    distance: 6
+    time: 14
+  - from: D-F4/STAIR
+    to: D-F5/STAIR
+    name: 男生宿舍D栋四至五层楼梯
+    distance: 6
+    time: 14
+  - from: D-F5/STAIR
+    to: D-F6/STAIR
+    name: 男生宿舍D栋五至六层楼梯
+    distance: 6
+    time: 14
+  - from: outdoor/N2
+    to: HSB-F1/N2
+    name: 汲学楼东门
+    distance: 0
+    time: 0
+  - from: outdoor/N3
+    to: HSB-F1/N3
+    name: 汲学楼北门
+    distance: 0
+    time: 0
+  - from: outdoor/N4
+    to: HSB-F1/N4
+    name: 汲学楼西门
+    distance: 0
+    time: 0
+  - from: outdoor/N103
+    to: HSB-F1/N103
+    name: 汲学楼东南侧出入口
+    distance: 0
+    time: 0

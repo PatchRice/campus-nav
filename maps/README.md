@@ -35,10 +35,35 @@ links.yaml
 ```yaml
 maps:
   - map.yaml
-  - jixue/F1.yaml
+  - indoor/c/passage.yaml
+
+location:
+  latitude: 39.929594  # 校园纬度
+  longitude: 116.668783 # 校园经度
+
+sunset_point:
+  id: outdoor/SUNSET
+  name: 足球场夕阳观景点
+  position: [1490, 836]
+
+walkable_areas:
+  - name: 足球场可步行区
+    bounds: [1265, 500, 1725, 1140] # 室外地图像素：左、上、右、下
+    access_nodes: [outdoor/N17, outdoor/N24, outdoor/N13, outdoor/N23, outdoor/N22, outdoor/N25, outdoor/N18]
 
 links:
-  - from: id/node
-    to: id/node
-    weight: 100 # 距离 / 时间
+  - from: outdoor/N69
+    to: C-link/N69
+    name: 进入 C 楼入口连廊
+    distance: 0 # 米
+    time: 0 # 秒
 ```
+
+主窗口从 `links.yaml` 载入地图。第一项是室外地图。地图间的连接是双向的，通过完整的 `地图 ID/节点 ID` 明确指定。同一处入口在两张图里各有一个点时，可以用零距离、零用时连接。
+
+勾选主窗口的“赏夕阳（今日）”后，室外终点的路线会显示当前出发时间、预计到达时间、当日日落时间和到达后需等候的时间。日落使用 `location` 的经纬度与系统本地日期计算；使用时设备时区应设置为校园当地时区。结果为天文估算，实际可见情况还受天气与建筑遮挡影响。
+
+首次勾选“赏夕阳（今日）”且尚未选择终点时，会自动填入 `sunset_point`。`walkable_areas` 定义可直线通行的矩形区域；区域内任意两点及其周边 `access_nodes` 按直线步行，距离由地图比例换算，用时按 1.4 米/秒估算。区域在地图上以浅橙色显示，其内部连线不作为固定道路绘制。
+
+`links.yaml` 的 `easter_egg` 定义月球彩蛋点。主窗口勾选“彩蛋”后，室外地图上方会显示月球及其与室外节点的连线；路线图中它也连接全部室内节点。可搜索 `MOON` 或 `outdoor/MOON`，也可用地图选点点击月球。关闭时彩蛋点不参与搜索和路线。月球连接采用虚构的步行距离与时间，仅作彩蛋展示。
+经过月球的路线在界面上以公里和年显示，其他路线仍以米和秒显示。

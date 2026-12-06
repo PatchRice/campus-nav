@@ -7,6 +7,7 @@ add_executable(campus-nav main.cpp
     src/data.cpp
     src/draw.cpp
     src/navigation.cpp
+    src/sunset.cpp
     src/window.cpp
 )
 set_target_properties(campus-nav PROPERTIES

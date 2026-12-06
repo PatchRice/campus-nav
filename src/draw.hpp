@@ -25,9 +25,12 @@ struct MapView {
 
 MapView fitMap(const Gdk::Pixbuf &image, int width, int height);
 
+Glib::RefPtr<Gdk::Pixbuf> loadLayerImage(const data::Layer &layer);
+
 void drawMap(const Cairo::RefPtr<Cairo::Context> &cr,
   const Glib::RefPtr<Gdk::Pixbuf> &image, const data::Map &map,
-  const std::vector<CanvasNode> &nodes, const MapView &view);
+  const std::vector<CanvasNode> &nodes, const MapView &view,
+  std::size_t layer = 0, bool easter_enabled = false);
 
 void drawRoute(const Cairo::RefPtr<Cairo::Context> &cr,
   std::span<const model::POS> path, const MapView &view);

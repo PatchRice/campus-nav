@@ -21,8 +21,10 @@ struct Edge {
 struct Node {
   POS pos;
   std::vector<Edge> edges;
+  std::size_t layer = 0;
 
-  explicit Node(POS pos) : pos(std::move(pos)) {}
+  explicit Node(POS pos, std::size_t layer = 0)
+    : pos(std::move(pos)), layer(layer) {}
 };
 
 struct Entrance {

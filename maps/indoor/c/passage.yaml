@@ -1,0 +1,24 @@
+id: C-link
+name: C 楼入口连廊
+building: C 楼
+level: 入口连廊
+image: maps/indoor/outlines-png/U01.png
+annotation_image: maps/indoor/c/passage.png
+node_labels:
+  N69: N69
+  N70: N70
+scale: 0.061979166667 # 约值，米/像素
+
+nodes:
+  "N69": [336.564706, 260.329412]
+  "N70": [321.317647, 159.247059]
+  "TURN": [140.611765, 258.635294]
+  "C-ENTRY": [135.529412, 406.023529]
+
+roads:
+  - name: C 楼入口连廊
+    path: ["N69", 8.68, "TURN", 6.53, "C-ENTRY"]
+
+places:
+  连廊通往 C 楼一层:
+    "C-ENTRY": 连廊通往 C 楼一层
