@@ -1,0 +1,54 @@
+*{box-sizing:border-box}
+body{margin:0;display:flex;height:100dvh;font:15px/1.5 system-ui,sans-serif;color:#193831}
+aside{width:355px;padding:30px 26px;overflow:auto;background:white;z-index:1;box-shadow:2px 0 20px #17342912}
+header,.sun,.points label,.modes{display:flex;align-items:center;gap:12px}
+header{margin-bottom:32px}
+strong{font-size:22px;letter-spacing:1px}
+small{display:block;color:#667970;font-size:13px}
+button,select,input{color:inherit;font:inherit;border:none;background:white;accent-color:#105747}
+button,select,.modes label,.sun{cursor:pointer}
+button,select,.points,.modes{border-radius:12px}
+button:hover{background:#e6f1eb}
+.points{position:relative;border:1px solid #dbe4df;padding:0 44px 0 14px}
+.points label{height:55px;font-size:13px;color:#627269}
+.points label+label{border-top:1px solid #e5ebe7}
+.points label:before{content:"";width:8px;height:8px;border-radius:50%;background:#168168}
+.points label+label:before{background:#e06d38}
+.points input{min-width:0;flex:1;font-size:16px;color:#142c25}
+#swap{position:absolute;right:8px;top:38px;background:#eff4f1;width:34px;height:34px;font-size:20px}
+.modes{gap:2px;background:#eff3f1;padding:4px;margin:18px 0}
+.modes label{flex:1;text-align:center;padding:8px;border-radius:9px;font-size:14px}
+.modes input{position:absolute;opacity:0}
+.modes label:has(:checked){background:white;color:#105747;font-weight:600;box-shadow:0 1px 4px #19383118}
+.modes label:focus-within{outline:2px solid #428972}
+.sun{gap:6px;font-size:14px}
+.primary{margin-top:18px;padding:13px;width:100%;background:#105747;color:white;font-weight:600}
+.primary:hover{background:#19715e}
+section{margin-top:24px;border-top:1px solid #e1eae5;padding-top:20px}
+section button{background:#eff4f1;padding:7px 12px;margin:8px 6px 0 0;font-size:14px}
+h2,p{margin:0 0 10px}
+ol{padding-left:22px;line-height:2}
+main{flex:1;position:relative;min-width:0;background:#e5ebe4;overflow:hidden}
+canvas{width:100%;height:100%;touch-action:none;cursor:crosshair}
+select,.zoom,#moon{position:absolute;box-shadow:0 2px 12px #132c2530;background:white}
+select{left:18px;top:18px;padding:10px;max-width:65%}
+.zoom{right:18px;bottom:18px;display:grid;border-radius:12px}
+.zoom button,#moon{width:44px;height:44px;font-size:22px}
+#moon{left:50%;top:16px;background:#ffe5a5}
+dialog{background:#132c39;color:#ffe5a5;text-align:center;border:0;border-radius:22px;padding:32px}
+dialog div{font-size:50px}
+dialog::backdrop{background:#102b3655}
+@media(max-width:740px){
+body{flex-direction:column-reverse}
+main{min-height:40dvh}
+aside{width:100%;max-height:56dvh;padding:16px}
+header{margin-bottom:12px}
+header div{display:flex;align-items:center;gap:10px}
+header svg{width:30px;height:30px}
+strong{font-size:18px}
+.points label{height:44px}
+#swap{top:27px}
+.modes{margin:10px 0}
+.primary{margin-top:10px}
+section{margin-top:12px;padding-top:12px}
+}

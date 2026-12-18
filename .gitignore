@@ -70,3 +70,5 @@ Testing/
 .winc/
 images/*
 !images/outdoor.jpg
+.DS_Store
+/campus-nav-web.zip

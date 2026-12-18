@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>校园导航 · 北京工业大学通州校区</title>
+<link rel="stylesheet" href="style.css">
+<aside>
+<header><svg width="39" height="39" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#105747"/><path d="M9 30 19 8l12 22-12-6z" fill="#c7f17b"/></svg><div><strong>校园导航</strong><small>北京工业大学 · 通州校区</small></div></header>
+<form>
+<div class="points">
+<label>起点<input id="start" list="places" value="南门" required autocomplete="off"></label>
+<label>终点<input id="end" list="places" placeholder="输入地点或节点" required autocomplete="off"></label>
+<button id="swap" type="button" aria-label="交换起终点">⇅</button>
+</div>
+<datalist id="places"></datalist>
+<div class="modes"><label><input type="radio" name="mode" value="1" checked>距离最短</label><label><input type="radio" name="mode" value="2">时间最短</label></div>
+<label class="sun"><input type="checkbox" id="sun">赏夕阳（今日）</label>
+<button class="primary">规划路线</button>
+</form>
+<section id="result" aria-live="polite"></section>
+</aside>
+<main>
+<canvas aria-label="校园地图，点击可选取附近节点"></canvas>
+<select id="floor" aria-label="地图楼层"></select>
+<button id="moon" hidden aria-label="查看月球">☾</button>
+<div class="zoom"><button id="plus" aria-label="放大">+</button><button id="minus" aria-label="缩小">−</button><button id="reset" aria-label="恢复全图">⛶</button></div>
+</main>
+<dialog><div>☾</div>解锁成就<h2>校园之外</h2><p id="trip"></p><form method="dialog"><button class="primary">返回地图</button></form></dialog>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</html>
