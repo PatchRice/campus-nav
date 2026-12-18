@@ -1,6 +1,8 @@
 #include "window.hpp"
+#include <cerrno>
 #include <chrono>
 #include <ctime>
+#include <glibmm/miscutils.h>
 #include <span>
 #include <utility>
 
@@ -14,6 +16,38 @@ std::string localClock(std::chrono::system_clock::time_point instant) {
   char buffer[32];
   std::strftime(buffer, sizeof(buffer), "%m月%d日 %H:%M", &local);
   return buffer;
+}
+
+std::string moonAchievementFile() {
+  return Glib::build_filename(g_get_user_state_dir(), "campus-nav", "moon-achievement");
+}
+
+void saveMoonAchievement() {
+  const auto file = moonAchievementFile();
+  if (g_mkdir_with_parents(Glib::path_get_dirname(file).c_str(), 0700) != 0) {
+    g_warning("Could not create the achievement directory: %s", g_strerror(errno));
+    return;
+  }
+  GError *error = nullptr;
+  if (!g_file_set_contents_full(file.c_str(), "1\n", 2, G_FILE_SET_CONTENTS_CONSISTENT,
+      0600, &error)) {
+    g_warning("Could not save the moon achievement: %s", error->message);
+    g_error_free(error);
+  }
+}
+
+std::string moonDistance(double meters) {
+  if (meters < 1000)
+    return std::format("{:.1f} 公里", meters / 1000);
+  auto number = std::format("{:.0f}", meters / 1000);
+  for (auto position = static_cast<int>(number.size()) - 3; position > 0; position -= 3)
+    number.insert(position, ",");
+  return number + " 公里";
+}
+
+std::string moonWalkingTime(const navigation::Route &route) {
+  constexpr double seconds_per_year = 365.25 * 24 * 60 * 60;
+  return std::format("模拟不停步行约 {:.1f} 年", route.time / seconds_per_year);
 }
 
 void styleNavigation() {
@@ -45,6 +79,29 @@ void styleNavigation() {
     .campus-nav .route-layer.current-layer {
       background: #e0edff; color: #163f70;
     }
+    .campus-nav .moon-hint {
+      background: #fff4ce; color: #55401e; border: 1px solid #cbb878;
+      border-radius: 24px; font-size: 24px; min-width: 42px; min-height: 38px;
+      padding: 0;
+    }
+    .campus-nav .moon-hint:hover { background: #ffe5a5; }
+    .campus-nav .moon-badge { color: #64501f; background: #fff4ce; }
+    .campus-nav .moon-badge:hover { background: #ffe5a5; }
+    .campus-nav .moon-award-backdrop { background: rgba(23, 43, 66, 0.28); }
+    .campus-nav .moon-award-card {
+      background: #172b42; color: #f3f6fb; padding: 24px 28px;
+      border: 1px solid #5c7186; border-radius: 16px;
+      box-shadow: 0 8px 22px rgba(23, 43, 66, 0.28);
+    }
+    .campus-nav .moon-award-heading { color: #f8df9b; font-weight: 700; }
+    .campus-nav .moon-award-title { font-size: 24px; font-weight: 700; }
+    .campus-nav .moon-award-trip { margin-top: 8px; }
+    .campus-nav .moon-award-distance { color: #f8df9b; font-size: 36px; font-weight: 700; }
+    .campus-nav .moon-award-time { color: #c7d4e2; }
+    .campus-nav .moon-award-close {
+      background: #f8df9b; color: #172b42; margin-top: 12px; font-weight: 700;
+    }
+    .campus-nav .moon-award-close:hover { background: #ffeab4; }
   )css");
   Gtk::StyleContext::add_provider_for_display(Gdk::Display::get_default(),
     css, GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
@@ -54,9 +111,10 @@ void styleNavigation() {
 
 MainWindow::EndpointInput::EndpointInput(const data::Map &map,
   const bool &easter_enabled,
-  const Glib::ustring &placeholder, const Glib::ustring &pick_label)
+  const Glib::ustring &placeholder, const Glib::ustring &pick_label,
+  sigc::slot<bool(const std::string &)> search_override)
   : Gtk::Box(Gtk::Orientation::VERTICAL, 4), pick_button(pick_label), map(map),
-    easter_enabled(easter_enabled) {
+    easter_enabled(easter_enabled), search_override(std::move(search_override)) {
   controls.set_spacing(4);
   entry.set_placeholder_text(placeholder);
   entry.set_width_chars(8);
@@ -93,7 +151,10 @@ MainWindow::EndpointInput::EndpointInput(const data::Map &map,
 }
 
 void MainWindow::EndpointInput::showCandidates() {
-  matches = navigation::search(map, entry.get_text().raw(), easter_enabled);
+  const auto query = text();
+  if (search_override && search_override(query))
+    return;
+  matches = navigation::search(map, query, easter_enabled);
   while (auto *row = candidates.get_row_at_index(0))
     candidates.remove(*row);
 
@@ -126,10 +187,19 @@ void MainWindow::EndpointInput::select(const std::string &label,
 std::optional<navigation::Endpoint> MainWindow::EndpointInput::endpoint() const {
   if (selected)
     return selected;
-  auto nodes = navigation::findNodes(map, entry.get_text().raw(), easter_enabled);
+  auto nodes = navigation::findNodes(map, text(), easter_enabled);
   if (nodes.empty())
     return std::nullopt;
   return navigation::Endpoint{std::move(nodes)};
+}
+
+std::string MainWindow::EndpointInput::text() const {
+  return entry.get_text().raw();
+}
+
+bool MainWindow::EndpointInput::hasSelectedNode(model::NodeId node) const {
+  const auto *nodes = selected ? std::get_if<std::vector<model::NodeId>>(&*selected) : nullptr;
+  return nodes && nodes->size() == 1 && nodes->front() == node;
 }
 
 const model::POS *MainWindow::EndpointInput::point() const {
@@ -148,7 +218,8 @@ void MainWindow::EndpointInput::setNode(const std::string &id, model::NodeId nod
 MainWindow::MainWindow()
   : map(data::buildCampus("maps/links.yaml")),
     startInput(map, easter_enabled, "起点名称或节点", "选起点"),
-    destInput(map, easter_enabled, "终点名称或节点", "选终点") {
+    destInput(map, easter_enabled, "终点名称或节点", "选终点",
+      sigc::mem_fun(*this, &MainWindow::selectMoonKeyword)) {
   set_title("校园导航 · 楼层地图");
   set_default_size(1260, 800);
   styleNavigation();
@@ -208,12 +279,13 @@ MainWindow::MainWindow()
   zoomOut.set_tooltip_text("缩小地图");
   zoomIn.set_tooltip_text("放大地图；放大后可用右键拖动");
   leftBox.append(mapToolbar);
-  leftBox.append(mapCanvas);
+  mapOverlay.set_child(mapCanvas);
+  leftBox.append(mapOverlay);
   mainView.set_vexpand(true);
   leftBox.set_hexpand(true);
   rightBox.set_hexpand(false);
-  mapCanvas.set_hexpand(true);
-  mapCanvas.set_vexpand(true);
+  mapOverlay.set_hexpand(true);
+  mapOverlay.set_vexpand(true);
   rightBox.set_spacing(10);
   rightBox.set_size_request(282, -1);
   rightBox.add_css_class("route-panel");
@@ -227,12 +299,11 @@ MainWindow::MainWindow()
   rightBox.append(destLabel);
   rightBox.append(destInput);
   rightBox.append(sunsetMode);
-  rightBox.append(easterMode);
-  easterMode.set_tooltip_text("开启后可搜索月球彩蛋点，并显示它与各节点的连接");
   routeControls.append(routeMode);
   routeControls.append(confirmButton);
   rightBox.append(routeControls);
   rightBox.append(routeStatus);
+  setupMoonControls();
   timeDetails.set_xalign(0);
   timeDetails.set_wrap(true);
   timeDetails.set_wrap_mode(Pango::WrapMode::WORD_CHAR);
@@ -268,12 +339,17 @@ MainWindow::MainWindow()
       const auto layer = active_layer;
       const auto &image = map_images.at(layer);
       const auto view = mapView(width, height);
-      drawing::drawMap(cr, image, map, layer_nodes[layer], view, layer,
-        easter_enabled);
+      drawing::drawMap(cr, image, map, layer_nodes[layer], view, layer, showMoonOnMap());
       if (current_route) {
-        for (const auto &segment : current_route->segments)
-          if (segment.layer == layer)
+        for (const auto &segment : current_route->segments) {
+          if (segment.layer != layer)
+            continue;
+          if (layer == 0 && current_route->moon_route)
+            drawing::drawMoonRoute(cr, segment.path, view, map.nodes[*map.easter_node].pos,
+              moon_route_progress);
+          else
             drawing::drawRoute(cr, segment.path, view);
+        }
       } else if (layer == 0) {
         if (const auto *point = startInput.point())
           drawing::drawRoute(cr, std::span{point, 1}, view);
@@ -303,20 +379,16 @@ MainWindow::MainWindow()
     }, false);
   zoomIn.signal_clicked().connect([this] { changeZoom(1.35); });
   zoomOut.signal_clicked().connect([this] { changeZoom(1.0 / 1.35); });
-  zoomReset.signal_clicked().connect([this] {
-    zoom_factor = 1;
-    pan_x = pan_y = 0;
-    mapCanvas.queue_draw();
-  });
+  zoomReset.signal_clicked().connect(sigc::mem_fun(*this, &MainWindow::resetMapView));
   auto drag = Gtk::GestureDrag::create();
   drag->set_button(GDK_BUTTON_SECONDARY);
   drag->signal_drag_begin().connect([this](double, double) {
     const int width = mapCanvas.get_width();
     const int height = mapCanvas.get_height();
-    const auto &image = *map_images.at(active_layer);
     const auto view = mapView(width, height);
-    drag_start_x = view.left - (width - image.get_width() * view.zoom) / 2;
-    drag_start_y = view.top - (height - image.get_height() * view.zoom) / 2;
+    const auto center = mapView(width, height, false);
+    drag_start_x = view.left - center.left;
+    drag_start_y = view.top - center.top;
   });
   drag->signal_drag_update().connect([this](double dx, double dy) {
     pan_x = drag_start_x + dx;
@@ -328,6 +400,7 @@ MainWindow::MainWindow()
   const auto clearRoute = [this] {
     picking = nullptr;
     current_route.reset();
+    clearMoonAward();
     routeStatus.set_text("");
     timeDetails.set_text("");
     showRouteDetails();
@@ -357,24 +430,15 @@ MainWindow::MainWindow()
       destInput.setNode("足球场夕阳观景点", *map.sunset_node);
     updateTimePlan();
   });
-  easterMode.signal_toggled().connect([this] {
-    easter_enabled = easterMode.get_active();
-    current_route.reset();
-    routeStatus.set_text(easter_enabled ? "彩蛋已开启：可搜索 MOON" : "彩蛋已关闭");
-    timeDetails.set_text("");
-    showRouteDetails();
-    mapCanvas.queue_draw();
-  });
   set_child(root);
   showLayer(0);
 }
 
 void MainWindow::showLayer(std::size_t layer) {
   if (active_layer != layer) {
-    zoom_factor = 1;
-    pan_x = pan_y = 0;
+    active_layer = layer;
+    resetMapView();
   }
-  active_layer = layer;
   floor_buttons.at(layer)->set_active(true);
   mapTitle.set_text(map.layers.at(layer).name);
   for (const auto &[button, target] : route_buttons) {
@@ -386,35 +450,204 @@ void MainWindow::showLayer(std::size_t layer) {
   mapCanvas.queue_draw();
 }
 
-drawing::MapView MainWindow::mapView(int width, int height) const {
+void MainWindow::resetMapView() {
+  zoom_factor = 1;
+  pan_x = pan_y = 0;
+  moonHint.set_visible(false);
+  mapCanvas.queue_draw();
+}
+
+bool MainWindow::showMoonOnMap() const {
+  if (active_layer != 0 || !map.easter_node)
+    return false;
+  const auto moon = *map.easter_node;
+  return destInput.hasSelectedNode(moon) || startInput.hasSelectedNode(moon) ||
+    (current_route && current_route->moon_route);
+}
+
+drawing::MapView MainWindow::mapView(int width, int height, bool apply_pan) const {
   const auto &image = *map_images.at(active_layer);
-  if (easter_enabled && active_layer == 0 && map.easter_node) {
-    const double sky = -std::get<1>(map.nodes[*map.easter_node].pos) + 80;
-    const double zoom = std::min(width / static_cast<double>(image.get_width()),
-      height / (image.get_height() + sky)) * zoom_factor;
-    const double left = (width - image.get_width() * zoom) / 2;
-    const double top = (height - (image.get_height() + sky) * zoom) / 2 + sky * zoom;
-    return {zoom, left + pan_x, top + pan_y};
-  }
-  const double zoom = drawing::fitMap(image, width, height).zoom * zoom_factor;
+  const double sky = showMoonOnMap()
+    ? std::max(0.0, 80.0 - std::get<1>(map.nodes[*map.easter_node].pos)) : 0;
+  const double height_with_sky = image.get_height() + sky;
+  const double zoom = std::min(width / static_cast<double>(image.get_width()),
+    height / height_with_sky) * zoom_factor;
   const double left = (width - image.get_width() * zoom) / 2;
-  const double top = (height - image.get_height() * zoom) / 2;
+  const double top = (height - height_with_sky * zoom) / 2;
+  if (!apply_pan)
+    return {zoom, left, top + sky * zoom};
   const double limit_x = std::max(0.0, -left);
   const double limit_y = std::max(0.0, -top);
   return {zoom, left + std::clamp(pan_x, -limit_x, limit_x),
-    top + std::clamp(pan_y, -limit_y, limit_y)};
+    top + sky * zoom + std::clamp(pan_y, -limit_y, limit_y)};
 }
 
 void MainWindow::changeZoom(double factor) {
-  const double next = std::clamp(zoom_factor * factor, 1.0, 8.0);
+  const double scaled = zoom_factor * factor;
+  const double next = scaled < 1.000001 ? 1.0 : std::min(scaled, 8.0);
   const int width = mapCanvas.get_width();
   const int height = mapCanvas.get_height();
-  const auto &image = *map_images.at(active_layer);
   const auto view = mapView(width, height);
-  pan_x = (view.left - (width - image.get_width() * view.zoom) / 2) * next / zoom_factor;
-  pan_y = (view.top - (height - image.get_height() * view.zoom) / 2) * next / zoom_factor;
+  const auto center = mapView(width, height, false);
+  pan_x = (view.left - center.left) * next / zoom_factor;
+  pan_y = (view.top - center.top) * next / zoom_factor;
   zoom_factor = next;
+  moonHint.set_visible(factor < 1 && next == 1 && active_layer == 0 &&
+    map.easter_node && !showMoonOnMap());
   mapCanvas.queue_draw();
+}
+
+bool MainWindow::selectMoonKeyword(const std::string &query) {
+  if (!map.easter_node)
+    return false;
+  const auto first = query.find_first_not_of(" \t\r\n\f\v");
+  if (first == std::string::npos)
+    return false;
+  const auto keyword = query.substr(first, query.find_last_not_of(" \t\r\n\f\v") - first + 1);
+  if (keyword != "月球" && g_ascii_strcasecmp(keyword.c_str(), "MOON") != 0 &&
+      g_ascii_strcasecmp(keyword.c_str(), "outdoor/MOON") != 0)
+    return false;
+  if (!destInput.hasSelectedNode(*map.easter_node))
+    selectMoon();
+  return true;
+}
+
+void MainWindow::selectMoon() {
+  if (!map.easter_node)
+    return;
+  easter_enabled = true;
+  destInput.setNode("月球", *map.easter_node);
+  showLayer(0);
+  resetMapView();
+  routeStatus.set_text("已将月球设为终点");
+}
+
+void MainWindow::setupMoonControls() {
+  moon_unlocked = map.easter_node &&
+    g_file_test(moonAchievementFile().c_str(), G_FILE_TEST_IS_REGULAR);
+
+  moonHint.add_css_class("moon-hint");
+  moonHint.set_tooltip_text("查看月球");
+  Glib::Value<Glib::ustring> hint_name;
+  hint_name.init(Glib::Value<Glib::ustring>::value_type());
+  hint_name.set("查看月球");
+  moonHint.update_property(Gtk::Accessible::Property::LABEL, hint_name);
+  moonHint.set_halign(Gtk::Align::CENTER);
+  moonHint.set_valign(Gtk::Align::START);
+  moonHint.set_margin_top(12);
+  moonHint.set_visible(false);
+  moonHint.signal_clicked().connect([this] {
+    selectMoon();
+    confirmButton.grab_focus();
+  });
+  mapOverlay.add_overlay(moonHint);
+
+  moonBadge.add_css_class("moon-badge");
+  moonBadge.set_tooltip_text("重看成就");
+  moonBadge.set_halign(Gtk::Align::START);
+  moonBadge.set_visible(false);
+  moonBadge.signal_clicked().connect(sigc::mem_fun(*this, &MainWindow::showMoonAward));
+  rightBox.append(moonBadge);
+
+  moonAwardBackdrop.add_css_class("moon-award-backdrop");
+  moonAwardCard.add_css_class("moon-award-card");
+  moonAwardCard.set_halign(Gtk::Align::CENTER);
+  moonAwardCard.set_valign(Gtk::Align::CENTER);
+  moonAwardHeading.add_css_class("moon-award-heading");
+  moonAwardTitle.add_css_class("moon-award-title");
+  moonAwardTrip.add_css_class("moon-award-trip");
+  moonAwardTrip.set_wrap(true);
+  moonAwardTrip.set_wrap_mode(Pango::WrapMode::WORD_CHAR);
+  moonAwardTrip.set_max_width_chars(30);
+  moonAwardTrip.set_justify(Gtk::Justification::CENTER);
+  moonAwardDistance.add_css_class("moon-award-distance");
+  moonAwardTime.add_css_class("moon-award-time");
+  moonAwardClose.add_css_class("moon-award-close");
+  moonAwardClose.set_halign(Gtk::Align::CENTER);
+  moonAwardClose.signal_clicked().connect(sigc::mem_fun(*this, &MainWindow::closeMoonAward));
+  moonAwardCard.append(moonAwardHeading);
+  moonAwardCard.append(moonAwardTitle);
+  moonAwardCard.append(moonAwardTrip);
+  moonAwardCard.append(moonAwardDistance);
+  moonAwardCard.append(moonAwardTime);
+  moonAwardCard.append(moonAwardClose);
+  moonAwardBackdrop.set_center_widget(moonAwardCard);
+  moonAward.set_child(moonAwardBackdrop);
+  moonAward.set_transition_type(Gtk::RevealerTransitionType::CROSSFADE);
+  moonAward.set_transition_duration(160);
+  moonAward.set_visible(false);
+  mapOverlay.add_overlay(moonAward);
+
+  auto keys = Gtk::EventControllerKey::create();
+  keys->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
+  keys->signal_key_pressed().connect([this](guint key, guint, Gdk::ModifierType) {
+    if (key != GDK_KEY_Escape || !moonAward.get_reveal_child())
+      return false;
+    closeMoonAward();
+    return true;
+  }, false);
+  add_controller(keys);
+}
+
+void MainWindow::clearMoonAward() {
+  if (moon_tick) {
+    mapCanvas.remove_tick_callback(moon_tick);
+    moon_tick = 0;
+  }
+  moon_route_progress = 1;
+  moonAward.set_reveal_child(false);
+  moonAward.set_visible(false);
+  moonBadge.set_visible(false);
+}
+
+void MainWindow::updateMoonAward() {
+  if (moon_unlocked) {
+    moonBadge.set_visible(true);
+    return;
+  }
+  showLayer(0);
+  resetMapView();
+  const auto &last_segment = current_route->segments.back();
+  if (last_segment.path.size() < 2 || !get_settings()->property_gtk_enable_animations()) {
+    showMoonAward();
+    return;
+  }
+  moon_route_progress = 0;
+  moon_tick = mapCanvas.add_tick_callback(
+    [this, start = gint64{0}](const Glib::RefPtr<Gdk::FrameClock> &clock) mutable {
+      const auto now = clock->get_frame_time();
+      if (!start)
+        start = now;
+      moon_route_progress = std::min((now - start) / 450000.0, 1.0);
+      mapCanvas.queue_draw();
+      if (moon_route_progress < 1.0)
+        return true;
+      moon_tick = 0;
+      showMoonAward();
+      return false;
+    });
+}
+
+void MainWindow::showMoonAward() {
+  const auto &route = *current_route;
+  const auto origin = route.start_entrance.empty() ? startInput.text() : route.start_entrance;
+  moonAwardTrip.set_text(origin + " → 月球");
+  moonAwardDistance.set_text(moonDistance(route.distance));
+  moonAwardTime.set_text(moonWalkingTime(route));
+  moonBadge.set_visible(true);
+  moonAward.set_visible(true);
+  moonAward.set_reveal_child(true);
+  moonAwardClose.grab_focus();
+  if (!moon_unlocked) {
+    moon_unlocked = true;
+    saveMoonAchievement();
+  }
+}
+
+void MainWindow::closeMoonAward() {
+  moonAward.set_reveal_child(false);
+  moonAward.set_visible(false);
+  moonBadge.grab_focus();
 }
 
 const std::pair<const std::string, model::NodeId> *MainWindow::indoorNodeAt(
@@ -446,14 +679,18 @@ void MainWindow::pickPoint(double x, double y) {
   const auto view = mapView(mapCanvas.get_width(), mapCanvas.get_height());
   if (view.zoom <= 0)
     return;
-  if (layer == 0 && easter_enabled && map.easter_node) {
+  if (showMoonOnMap()) {
     const auto moon = *map.easter_node;
     const auto [mx, my] = map.nodes[moon].pos;
     if (std::hypot(x - (view.left + mx * view.zoom),
         y - (view.top + my * view.zoom)) < 18) {
       auto *input = std::exchange(picking, nullptr);
-      input->setNode("outdoor/MOON", moon);
-      routeStatus.set_text("已选择月球彩蛋点");
+      if (input == &destInput)
+        selectMoon();
+      else {
+        input->setNode("月球", moon);
+        routeStatus.set_text("已将月球设为起点");
+      }
       return;
     }
   }
@@ -482,7 +719,9 @@ void MainWindow::pickPoint(double x, double y) {
 
 void MainWindow::updateRoute() {
   picking = nullptr;
+  selectMoonKeyword(destInput.text());
   current_route.reset();
+  clearMoonAward();
   const auto start = startInput.endpoint();
   const auto dest = destInput.endpoint();
   if (!start) {
@@ -499,9 +738,12 @@ void MainWindow::updateRoute() {
           [this](const auto &segment) { return segment.layer == active_layer; }))
         showLayer(current_route->segments.front().layer);
       if (current_route->moon_route) {
-        constexpr double seconds_per_year = 365.25 * 24 * 60 * 60;
-        routeStatus.set_text(std::format("{:.1f} 公里，预计耗时 {:.2f} 年",
-          current_route->distance / 1000, current_route->time / seconds_per_year));
+        routeStatus.set_text(moonDistance(current_route->distance) + "\n" +
+          moonWalkingTime(*current_route));
+        const auto *nodes = std::get_if<std::vector<model::NodeId>>(&*dest);
+        if (current_route->distance > 0 && nodes && nodes->size() == 1 &&
+            nodes->front() == *map.easter_node)
+          updateMoonAward();
       } else {
         routeStatus.set_text(std::format("{:.1f} 米，预计耗时 {:.0f} 秒",
           current_route->distance, current_route->time));
@@ -584,12 +826,15 @@ void MainWindow::showRouteDetails() {
     text += "\n→ " + step.name;
     if (step.distance > 0)
       text += route.moon_route
-        ? std::format(" - {:.1f} 公里", step.distance / 1000)
+        ? " - " + moonDistance(step.distance)
         : std::format(" - {:.1f} 米", step.distance);
   }
   if (!route.steps.empty() || route.start_entrance != route.destination_entrance) {
     text += "\n→ ";
-    text += route.destination_entrance.empty() ? "终点" : route.destination_entrance;
+    if (route.moon_route && destInput.hasSelectedNode(*map.easter_node))
+      text += "月球";
+    else
+      text += route.destination_entrance.empty() ? "终点" : route.destination_entrance;
   }
   routeDetails.set_text(text);
   routeDetailsScroll.get_vadjustment()->set_value(0);

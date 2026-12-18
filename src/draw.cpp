@@ -1,5 +1,6 @@
 #include "draw.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <gdkmm/general.h>
 #include <numbers>
@@ -51,7 +52,7 @@ MapView fitMap(const Gdk::Pixbuf &image, int width, int height) {
 void drawMap(const Cairo::RefPtr<Cairo::Context> &cr,
   const Glib::RefPtr<Gdk::Pixbuf> &image, const data::Map &map,
   const std::vector<CanvasNode> &nodes, const MapView &view, std::size_t layer,
-  bool easter_enabled) {
+  bool show_moon) {
   cr->save();
   cr->translate(view.left, view.top);
   cr->scale(view.zoom, view.zoom);
@@ -116,25 +117,15 @@ void drawMap(const Cairo::RefPtr<Cairo::Context> &cr,
   }
   cr->stroke();
 
-  if (easter_enabled && layer == 0 && map.easter_node) {
+  if (show_moon && layer == 0 && map.easter_node) {
     const auto [mx, my] = map.nodes[*map.easter_node].pos;
     const double moon_x = view.left + mx * view.zoom;
     const double moon_y = view.top + my * view.zoom;
     cr->save();
-    cr->set_source_rgba(0.48, 0.59, 0.84, 0.24);
-    cr->set_line_width(1);
-    for (model::NodeId id = 0; id < *map.easter_node; ++id) {
-      if (map.nodes[id].layer != 0)
-        continue;
-      const auto [x, y] = map.nodes[id].pos;
-      cr->move_to(view.left + x * view.zoom, view.top + y * view.zoom);
-      cr->line_to(moon_x, moon_y);
-    }
-    cr->stroke();
     cr->arc(moon_x, moon_y, 13, 0, 2 * std::numbers::pi);
-    cr->set_source_rgb(0.94, 0.91, 0.68);
+    cr->set_source_rgb(1.0, 0.92, 0.68);
     cr->fill_preserve();
-    cr->set_source_rgb(0.36, 0.43, 0.64);
+    cr->set_source_rgb(0.46, 0.33, 0.14);
     cr->set_line_width(2);
     cr->stroke();
     auto label = Pango::Layout::create(cr);
@@ -142,6 +133,7 @@ void drawMap(const Cairo::RefPtr<Cairo::Context> &cr,
     cr->move_to(moon_x + 19, moon_y - 9);
     cr->set_source_rgb(0.18, 0.26, 0.43);
     label->show_in_cairo_context(cr);
+    cr->begin_new_path();
     cr->restore();
   }
 
@@ -234,6 +226,41 @@ void drawRoute(const Cairo::RefPtr<Cairo::Context> &cr,
   drawEndpoint(path.front());
   if (path.back() != path.front())
     drawEndpoint(path.back());
+  cr->restore();
+}
+
+void drawMoonRoute(const Cairo::RefPtr<Cairo::Context> &cr,
+  std::span<const model::POS> path, const MapView &view, const model::POS &moon,
+  double progress) {
+  if (path.empty())
+    return;
+  const bool from_moon = path.front() == moon;
+  const bool to_moon = path.back() == moon;
+  if (!from_moon && !to_moon) {
+    drawRoute(cr, path, view);
+    return;
+  }
+  if (path.size() < 2)
+    return;
+
+  const auto campus = from_moon ? path.subspan(1) : path.first(path.size() - 1);
+  drawRoute(cr, campus, view);
+  if (progress <= 0)
+    return;
+  const auto &[x1, y1] = from_moon ? moon : campus.back();
+  const auto &[x2, y2] = from_moon ? campus.front() : moon;
+  cr->save();
+  cr->set_line_cap(Cairo::Context::LineCap::ROUND);
+  cr->set_dash(std::vector<double>{7, 7}, 0);
+  cr->move_to(view.left + x1 * view.zoom, view.top + y1 * view.zoom);
+  cr->line_to(view.left + std::lerp(x1, x2, progress) * view.zoom,
+    view.top + std::lerp(y1, y2, progress) * view.zoom);
+  cr->set_source_rgb(0.42, 0.29, 0.10);
+  cr->set_line_width(5);
+  cr->stroke_preserve();
+  cr->set_source_rgb(1.0, 0.83, 0.38);
+  cr->set_line_width(3);
+  cr->stroke();
   cr->restore();
 }
 

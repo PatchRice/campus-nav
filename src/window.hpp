@@ -32,6 +32,7 @@ class MainWindow : public Gtk::ApplicationWindow {
     Gtk::ListBox candidates;
     const data::Map &map;
     const bool &easter_enabled;
+    sigc::slot<bool(const std::string &)> search_override;
     std::vector<navigation::Candidate> matches;
     std::optional<navigation::Endpoint> selected;
     sigc::connection entry_changed;
@@ -44,8 +45,11 @@ class MainWindow : public Gtk::ApplicationWindow {
     sigc::signal<void()> pick_requested;
 
     EndpointInput(const data::Map &map, const bool &easter_enabled,
-      const Glib::ustring &placeholder, const Glib::ustring &pick_label);
+      const Glib::ustring &placeholder, const Glib::ustring &pick_label,
+      sigc::slot<bool(const std::string &)> search_override = {});
     std::optional<navigation::Endpoint> endpoint() const;
+    std::string text() const;
+    bool hasSelectedNode(model::NodeId node) const;
     const model::POS *point() const;
     void setPoint(const model::POS &point);
     void setNode(const std::string &id, model::NodeId node);
@@ -62,11 +66,23 @@ class MainWindow : public Gtk::ApplicationWindow {
   Gtk::Button zoomIn{"+"};
   Gtk::Button zoomReset{"适应窗口"};
   Gtk::Box rightBox{Gtk::Orientation::VERTICAL};
+  Gtk::Overlay mapOverlay;
   Gtk::DrawingArea mapCanvas;
+  Gtk::Button moonHint{"☾"};
+  Gtk::Revealer moonAward;
+  Gtk::CenterBox moonAwardBackdrop;
+  Gtk::Box moonAwardCard{Gtk::Orientation::VERTICAL, 8};
+  Gtk::Label moonAwardHeading{"隐藏成就解锁"};
+  Gtk::Label moonAwardTitle{"校园之外"};
+  Gtk::Label moonAwardTrip;
+  Gtk::Label moonAwardDistance;
+  Gtk::Label moonAwardTime;
+  Gtk::Button moonAwardClose{"返回地图"};
   Gtk::Label routeTitle{"路线规划"};
   Gtk::Label startLabel{"起点"};
   Gtk::Label destLabel{"终点"};
   Gtk::Label routeStatus;
+  Gtk::Button moonBadge{"☾  校园之外"};
   Gtk::Label timeDetails;
   Gtk::ScrolledWindow routeDetailsScroll;
   Gtk::Box routeContent{Gtk::Orientation::VERTICAL, 8};
@@ -75,11 +91,13 @@ class MainWindow : public Gtk::ApplicationWindow {
   Gtk::Box routeControls{Gtk::Orientation::HORIZONTAL, 8};
   Gtk::DropDown routeMode{std::vector<Glib::ustring>{"最短路程", "最短时间"}};
   Gtk::CheckButton sunsetMode{"赏夕阳（今日）"};
-  Gtk::CheckButton easterMode{"彩蛋"};
   Gtk::Button confirmButton{"规划路线"};
 
   data::Map map;
   bool easter_enabled = false;
+  bool moon_unlocked = false;
+  guint moon_tick = 0;
+  double moon_route_progress = 1.0;
   std::vector<Glib::RefPtr<Gdk::Pixbuf>> map_images;
   std::vector<std::vector<drawing::CanvasNode>> layer_nodes;
   std::vector<Gtk::ToggleButton *> floor_buttons;
@@ -99,8 +117,17 @@ class MainWindow : public Gtk::ApplicationWindow {
   const std::pair<const std::string, model::NodeId> *indoorNodeAt(
     double x, double y, const drawing::MapView &view) const;
   void showLayer(std::size_t layer);
+  void resetMapView();
   void changeZoom(double factor);
-  drawing::MapView mapView(int width, int height) const;
+  drawing::MapView mapView(int width, int height, bool apply_pan = true) const;
+  bool showMoonOnMap() const;
+  bool selectMoonKeyword(const std::string &query);
+  void selectMoon();
+  void setupMoonControls();
+  void clearMoonAward();
+  void updateMoonAward();
+  void showMoonAward();
+  void closeMoonAward();
   void updateRoute();
   void updateTimePlan();
   void showRouteDetails();
